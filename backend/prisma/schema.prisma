@@ -1,0 +1,323 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  SOC_MANAGER
+  ANALYST
+}
+
+enum Severity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum IncidentStatus {
+  OPEN
+  ACKNOWLEDGED
+  INVESTIGATING
+  RESOLVED
+  CLOSED
+}
+
+enum Environment {
+  PRODUCTION
+  STAGING
+  DEVELOPMENT
+}
+
+enum IncidentSource {
+  MANUAL
+  WEBHOOK
+}
+
+enum SLAEventType {
+  ACK_WARNING
+  RESOLVE_WARNING
+  ACK_BREACH
+  RESOLVE_BREACH
+}
+
+enum EmailJobStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model User {
+  id              String         @id @default(uuid())
+  email           String         @unique
+  name            String
+  passwordHash    String
+  role            UserRole       @default(ANALYST)
+  active          Boolean        @default(true)
+  tokenVersion    Int            @default(0)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  memberships     ClientMember[]
+  assigned        Incident[]     @relation("IncidentAssignee")
+  createdIncidents Incident[]    @relation("IncidentCreator")
+  events          IncidentEvent[]
+  attachments     Attachment[]
+  reports         PostIncidentReport[]
+  webhookTokens   WebhookToken[]
+  notifications   Notification[]
+
+  @@index([role, active])
+}
+
+model Client {
+  id             String         @id @default(uuid())
+  code           String         @unique
+  name           String
+  industry       String
+  description    String?
+  contactPerson  String
+  contactEmail   String
+  contactPhone   String?
+  active         Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  members        ClientMember[]
+  systems        System[]
+  incidents      Incident[]
+  slaPolicies    SLAPolicy[]
+  webhookTokens  WebhookToken[]
+
+  @@index([active, name])
+}
+
+model ClientMember {
+  id        String   @id @default(uuid())
+  userId    String
+  clientId  String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, clientId])
+  @@index([clientId])
+}
+
+model System {
+  id          String           @id @default(uuid())
+  clientId    String
+  name        String
+  type        String
+  description String?
+  environment Environment      @default(PRODUCTION)
+  active      Boolean          @default(true)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  client      Client           @relation(fields: [clientId], references: [id])
+  incidents   IncidentSystem[]
+
+  @@unique([clientId, name])
+  @@index([clientId, active])
+}
+
+model Incident {
+  id                 String             @id @default(uuid())
+  number             String             @unique
+  title              String
+  description        String
+  category           String
+  impact             String?
+  severity           Severity
+  status             IncidentStatus     @default(OPEN)
+  clientId           String
+  assigneeId         String?
+  createdById        String?
+  source             IncidentSource     @default(MANUAL)
+  webhookTokenId     String?
+  externalAlertId    String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  acknowledgedAt     DateTime?
+  resolvedAt         DateTime?
+  closedAt           DateTime?
+  ackDueAt           DateTime
+  resolveDueAt       DateTime
+  ackSlaMinutes      Int
+  resolveSlaMinutes  Int
+  ackWarnedAt        DateTime?
+  resolveWarnedAt    DateTime?
+  ackBreachedAt      DateTime?
+  resolveBreachedAt  DateTime?
+  rootCause          String?
+  resolutionSummary  String?
+  preventiveActions  String?
+  version            Int                @default(1)
+  client             Client             @relation(fields: [clientId], references: [id])
+  assignee           User?              @relation("IncidentAssignee", fields: [assigneeId], references: [id])
+  createdBy          User?              @relation("IncidentCreator", fields: [createdById], references: [id])
+  webhookToken       WebhookToken?      @relation(fields: [webhookTokenId], references: [id])
+  systems            IncidentSystem[]
+  events             IncidentEvent[]
+  slaEvents          SLAEvent[]
+  attachments        Attachment[]
+  notifications      Notification[]
+  reports            PostIncidentReport[]
+
+  @@unique([webhookTokenId, externalAlertId])
+  @@index([clientId, status])
+  @@index([assigneeId, status])
+  @@index([status, severity])
+  @@index([ackDueAt])
+  @@index([resolveDueAt])
+  @@index([createdAt])
+}
+
+model IncidentSystem {
+  incidentId String
+  systemId   String
+  incident   Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  system     System   @relation(fields: [systemId], references: [id])
+
+  @@id([incidentId, systemId])
+  @@index([systemId])
+}
+
+model IncidentEvent {
+  id         String    @id @default(uuid())
+  incidentId String
+  type       String
+  actorId    String?
+  actorName  String
+  message    String
+  metadata   Json?
+  createdAt  DateTime  @default(now())
+  incident   Incident  @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  actor      User?     @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([incidentId, createdAt])
+}
+
+model SLAPolicy {
+  id            String   @id @default(uuid())
+  name          String
+  severity      Severity
+  ackMinutes    Int
+  resolveMinutes Int
+  clientId      String?
+  scope         String   @default("GLOBAL")
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  client        Client?  @relation(fields: [clientId], references: [id])
+
+  @@unique([scope, severity])
+  @@index([clientId])
+}
+
+model SLAEvent {
+  id         String       @id @default(uuid())
+  incidentId String
+  type       SLAEventType
+  createdAt  DateTime     @default(now())
+  metadata   Json?
+  incident   Incident     @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@unique([incidentId, type])
+  @@index([createdAt])
+}
+
+model Attachment {
+  id             String   @id @default(uuid())
+  incidentId     String
+  uploadedById   String?
+  uploadedByName String
+  originalName   String
+  storageName    String   @unique
+  mimeType       String
+  size           Int
+  createdAt      DateTime @default(now())
+  incident       Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  uploadedBy     User?    @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([incidentId, createdAt])
+}
+
+model Notification {
+  id         String    @id @default(uuid())
+  userId     String
+  incidentId String?
+  type       String
+  category   String
+  title      String
+  message    String
+  dedupeKey  String?   @unique
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  incident   Incident? @relation(fields: [incidentId], references: [id], onDelete: SetNull)
+  emailJobs  EmailDeliveryJob[]
+
+  @@index([userId, readAt, createdAt])
+}
+
+model WebhookToken {
+  id          String     @id @default(uuid())
+  name        String
+  tokenPrefix String
+  tokenHash   String     @unique
+  clientId    String?
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  lastUsedAt  DateTime?
+  createdById String
+  createdAt   DateTime   @default(now())
+  client      Client?    @relation(fields: [clientId], references: [id])
+  createdBy   User       @relation(fields: [createdById], references: [id])
+  incidents   Incident[]
+
+  @@index([tokenHash])
+}
+
+model PostIncidentReport {
+  id            String   @id @default(uuid())
+  incidentId    String
+  version       Int
+  generatedById String?
+  generatedByName String
+  snapshot      Json
+  createdAt     DateTime @default(now())
+  incident      Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  generatedBy   User?    @relation(fields: [generatedById], references: [id], onDelete: SetNull)
+
+  @@unique([incidentId, version])
+  @@index([createdAt])
+}
+
+model EmailDeliveryJob {
+  id             String        @id @default(uuid())
+  notificationId String
+  toEmail        String
+  subject        String
+  html           String
+  text           String
+  status         EmailJobStatus @default(PENDING)
+  attempts       Int           @default(0)
+  maxAttempts    Int           @default(3)
+  nextAttemptAt  DateTime      @default(now())
+  lastError      String?
+  sentAt         DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  notification   Notification  @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+}
+
+model Counter {
+  key   String @id
+  value Int
+}

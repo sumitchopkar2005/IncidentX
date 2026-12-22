@@ -1,0 +1,98 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 40% 98%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --muted: 214 32% 94%;
+    --muted-foreground: 215 16% 42%;
+    --border: 214 32% 89%;
+    --input: 214 25% 82%;
+    --ring: 221 83% 53%;
+    --primary: 221 78% 42%;
+    --primary-foreground: 0 0% 100%;
+    --destructive: 0 72% 46%;
+    --destructive-foreground: 0 0% 100%;
+    --accent: 214 32% 94%;
+    --accent-foreground: 222 47% 11%;
+  }
+
+  .dark {
+    --background: 222 35% 8%;
+    --foreground: 214 32% 91%;
+    --card: 222 32% 11%;
+    --card-foreground: 214 32% 91%;
+    --muted: 222 25% 17%;
+    --muted-foreground: 215 18% 64%;
+    --border: 222 22% 21%;
+    --input: 222 20% 28%;
+    --ring: 217 91% 60%;
+    --primary: 217 80% 58%;
+    --primary-foreground: 222 47% 8%;
+    --destructive: 0 65% 52%;
+    --destructive-foreground: 0 0% 100%;
+    --accent: 222 25% 17%;
+    --accent-foreground: 214 32% 91%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  ::selection {
+    @apply bg-blue-200 text-slate-900;
+  }
+
+  input[type='date']::-webkit-calendar-picker-indicator {
+    opacity: 0.6;
+    cursor: pointer;
+  }
+}
+
+@layer utilities {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
+  }
+}
+
+@media print {
+  .no-print,
+  .app-sidebar,
+  .app-header,
+  .app-mobile-bar {
+    display: none !important;
+  }
+  .app-main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  .print-area {
+    box-shadow: none !important;
+    border: none !important;
+  }
+  .print-break-inside-avoid {
+    break-inside: avoid;
+  }
+  @page {
+    margin: 14mm;
+  }
+}

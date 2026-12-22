@@ -1,0 +1,32 @@
+# Dependencies and build output
+node_modules/
+**/node_modules/
+.next/
+**/.next/
+dist/
+**/dist/
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# Environment files and local secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+!**/.env.example
+
+# Local runtime data
+backend/uploads/
+backend/tests/.tmp-uploads/
+uploads/
+*.log
+*.tsbuildinfo
+next-env.d.ts
+
+# Test and release output
+IncidentX-v*.zip
+release/
+.DS_Store
+Thumbs.db
